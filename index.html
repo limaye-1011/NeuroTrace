@@ -1,0 +1,1343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NeuroTrace — Passive Neurological Monitoring</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Mono:wght@300;400;500&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --bg:#05080a;--bg2:#0c1118;--bg3:#111923;--bg4:#18222d;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);
+  --text:#dde8e0;--text2:rgba(221,232,224,0.55);--text3:rgba(221,232,224,0.28);
+  --green:#3effa0;--green2:rgba(62,255,160,0.1);--green3:rgba(62,255,160,0.05);
+  --amber:#f5c842;--red:#ff6b6b;--blue:#60b4ff;
+  --serif:'Cormorant Garamond',Georgia,serif;
+  --mono:'DM Mono',monospace;
+  --sans:'Outfit',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px}
+
+/* ─── NAV ─── */
+#main-nav{
+  position:fixed;top:0;left:0;right:0;z-index:100;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:18px 52px;
+  background:rgba(5,8,10,0);
+  backdrop-filter:blur(0px);
+  border-bottom:0.5px solid rgba(255,255,255,0);
+  transition:all 0.5s ease;
+}
+#main-nav.scrolled{
+  background:rgba(5,8,10,0.88);
+  backdrop-filter:blur(20px);
+  border-bottom:0.5px solid var(--border);
+}
+.nav-logo{display:flex;align-items:center;gap:10px;font-family:var(--serif);font-size:20px;font-weight:400;letter-spacing:-0.01em}
+.nav-pulse{width:9px;height:9px;border-radius:50%;background:var(--green);animation:pulse 2.5s ease-in-out infinite;flex-shrink:0}
+@keyframes pulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(62,255,160,0.4)}50%{opacity:.5;box-shadow:0 0 0 6px rgba(62,255,160,0)}}
+.nav-right{display:flex;align-items:center;gap:28px}
+.nav-link{font-size:13px;color:var(--text2);text-decoration:none;letter-spacing:0.04em;transition:color 0.2s}
+.nav-link:hover{color:var(--green)}
+.nav-cta{font-size:13px;font-weight:500;color:#05080a;background:var(--green);border:none;padding:9px 22px;border-radius:7px;cursor:pointer;transition:all 0.2s;font-family:var(--sans)}
+.nav-cta:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(62,255,160,0.25)}
+
+/* ─── HERO SCROLL SECTION ─── */
+#hero-scroll{position:relative;height:500vh}
+#hero-sticky{
+  position:sticky;top:0;height:100vh;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;
+}
+
+/* Noise grain overlay */
+#hero-sticky::before{
+  content:'';position:absolute;inset:0;z-index:1;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+  opacity:0.5;
+}
+
+/* Grid */
+.hero-grid{
+  position:absolute;inset:0;z-index:0;
+  background-image:linear-gradient(rgba(62,255,160,0.025) 1px,transparent 1px),linear-gradient(90deg,rgba(62,255,160,0.025) 1px,transparent 1px);
+  background-size:80px 80px;
+}
+
+/* Neural orb — the central rotating image */
+#neural-orb{
+  position:absolute;left:50%;top:50%;
+  transform:translate(-50%,-50%) rotateY(0deg) rotateX(0deg);
+  z-index:2;
+  width:480px;height:480px;
+  transform-style:preserve-3d;
+  transition:transform 0.05s linear;
+}
+.orb-svg{width:100%;height:100%;filter:drop-shadow(0 0 60px rgba(62,255,160,0.15))}
+
+/* Ambient halos */
+.halo{
+  position:absolute;left:50%;top:50%;border-radius:50%;pointer-events:none;z-index:1;
+  transform:translate(-50%,-50%);
+}
+.halo-1{width:520px;height:520px;border:0.5px solid rgba(62,255,160,0.12);animation:halo-spin 20s linear infinite}
+.halo-2{width:640px;height:640px;border:0.5px solid rgba(62,255,160,0.06);animation:halo-spin 35s linear infinite reverse}
+.halo-3{width:760px;height:760px;border:0.5px solid rgba(62,255,160,0.04);animation:halo-spin 50s linear infinite}
+@keyframes halo-spin{to{transform:translate(-50%,-50%) rotate(360deg)}}
+
+/* Floating data points on halo-1 */
+.halo-dot{
+  position:absolute;width:5px;height:5px;border-radius:50%;background:var(--green);
+  box-shadow:0 0 8px var(--green);
+}
+
+/* Hero text panels — appear per scroll phase */
+.hero-panel{
+  position:absolute;z-index:10;
+  max-width:380px;
+  opacity:0;
+  transition:opacity 0.6s ease,transform 0.6s ease;
+  transform:translateY(20px);
+  pointer-events:none;
+}
+.hero-panel.visible{opacity:1;transform:translateY(0);pointer-events:auto}
+.panel-tag{font-size:10px;letter-spacing:0.14em;text-transform:uppercase;color:var(--green);margin-bottom:12px;font-family:var(--mono)}
+.panel-title{font-family:var(--serif);font-size:clamp(32px,4vw,52px);font-weight:300;line-height:1.08;letter-spacing:-0.02em;margin-bottom:16px}
+.panel-title em{font-style:italic;color:var(--green)}
+.panel-body{font-size:14px;color:var(--text2);line-height:1.75;margin-bottom:20px}
+.panel-stat{display:flex;gap:24px;flex-wrap:wrap}
+.stat-item{font-family:var(--mono);font-size:11px;color:var(--text3)}
+.stat-val{display:block;font-size:22px;font-weight:400;color:var(--text);letter-spacing:-0.03em;margin-bottom:2px}
+
+/* Panel positions */
+#panel-0{left:52%;top:50%;transform:translate(0,-50%) translateY(20px)}
+#panel-0.visible{opacity:1;transform:translate(0,-50%) translateY(0)}
+#panel-1{right:52%;top:40%;text-align:right;transform:translate(0,-50%) translateY(20px)}
+#panel-1.visible{opacity:1;transform:translate(0,-50%) translateY(0)}
+#panel-2{left:52%;top:55%;transform:translateY(20px)}
+#panel-2.visible{opacity:1;transform:translateY(0)}
+#panel-3{right:52%;top:35%;text-align:right;transform:translateY(20px)}
+#panel-3.visible{opacity:1;transform:translateY(0)}
+
+/* Scroll indicator */
+.scroll-hint{
+  position:absolute;bottom:36px;left:50%;transform:translateX(-50%);
+  z-index:20;display:flex;flex-direction:column;align-items:center;gap:8px;
+  font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:var(--text3);
+  animation:fade-bob 2s ease-in-out infinite;
+}
+@keyframes fade-bob{0%,100%{opacity:.4;transform:translateX(-50%) translateY(0)}50%{opacity:.8;transform:translateX(-50%) translateY(6px)}}
+.scroll-line{width:1px;height:48px;background:linear-gradient(to bottom,var(--green),transparent)}
+
+/* ─── HOW IT WORKS ─── */
+#how{padding:0 0 120px;position:relative;overflow:hidden}
+.how-bg{position:absolute;inset:0;background:radial-gradient(ellipse 80% 60% at 50% 40%,rgba(62,255,160,0.03) 0%,transparent 70%);pointer-events:none}
+
+.how-header{text-align:center;padding:100px 40px 80px;position:relative;z-index:1}
+.section-tag{font-size:11px;letter-spacing:0.14em;text-transform:uppercase;color:var(--green);margin-bottom:16px;font-family:var(--mono)}
+.section-title{font-family:var(--serif);font-size:clamp(38px,5vw,64px);font-weight:300;line-height:1.08;letter-spacing:-0.025em}
+.section-title em{font-style:italic;color:var(--green)}
+
+/* Pipeline graphic */
+.pipeline{
+  max-width:1000px;margin:0 auto;padding:0 40px;
+  position:relative;z-index:1;
+}
+
+.pipeline-track{
+  position:relative;display:flex;flex-direction:column;gap:0;
+}
+
+/* Vertical spine */
+.pipeline-track::before{
+  content:'';position:absolute;left:50%;top:0;bottom:0;
+  width:1px;background:linear-gradient(to bottom,transparent,var(--green) 10%,rgba(62,255,160,0.3) 50%,var(--green) 90%,transparent);
+  transform:translateX(-50%);
+}
+
+.pipe-step{
+  display:grid;grid-template-columns:1fr 80px 1fr;align-items:center;
+  min-height:200px;position:relative;
+}
+.pipe-step:nth-child(even) .pipe-content{grid-column:3;text-align:left}
+.pipe-step:nth-child(even) .pipe-visual{grid-column:3;order:-1}
+.pipe-step:nth-child(even) .pipe-center{grid-column:2}
+
+.pipe-content{padding:32px 40px;opacity:0;transform:translateX(-30px);transition:all 0.7s cubic-bezier(0.16,1,0.3,1)}
+.pipe-step:nth-child(even) .pipe-content{transform:translateX(30px)}
+.pipe-step.revealed .pipe-content{opacity:1;transform:translateX(0)}
+
+.pipe-center{
+  display:flex;flex-direction:column;align-items:center;gap:0;
+  position:relative;z-index:2;
+}
+.pipe-node{
+  width:52px;height:52px;border-radius:50%;
+  border:1.5px solid var(--green);
+  background:var(--bg);
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--mono);font-size:12px;color:var(--green);
+  position:relative;
+  box-shadow:0 0 20px rgba(62,255,160,0.15);
+  flex-shrink:0;
+}
+.pipe-node::after{
+  content:'';position:absolute;inset:-6px;border-radius:50%;
+  border:0.5px solid rgba(62,255,160,0.15);
+}
+
+.pipe-num{font-size:11px;letter-spacing:0.08em;color:var(--text3);font-family:var(--mono);margin-bottom:10px;text-align:center}
+.pipe-label{font-family:var(--serif);font-size:28px;font-weight:300;letter-spacing:-0.02em;margin-bottom:10px;line-height:1.15}
+.pipe-desc{font-size:13px;color:var(--text2);line-height:1.7}
+.pipe-badge{display:inline-flex;align-items:center;gap:6px;margin-top:14px;font-size:11px;font-family:var(--mono);color:var(--green);background:var(--green2);border:0.5px solid rgba(62,255,160,0.2);padding:5px 12px;border-radius:100px}
+
+/* Visual panels for each step */
+.pipe-visual{
+  padding:0 20px;
+  opacity:0;transform:translateX(30px);transition:all 0.7s 0.15s cubic-bezier(0.16,1,0.3,1);
+}
+.pipe-step:nth-child(even) .pipe-visual{transform:translateX(-30px)}
+.pipe-step.revealed .pipe-visual{opacity:1;transform:translateX(0)}
+
+.vis-card{
+  background:var(--bg2);border:0.5px solid var(--border2);
+  border-radius:14px;padding:22px;position:relative;overflow:hidden;
+}
+.vis-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--green),transparent);
+  opacity:0.4;
+}
+
+/* Waveform vis */
+.waveform{display:flex;align-items:flex-end;gap:2px;height:50px;margin:8px 0}
+.wf-bar{border-radius:2px 2px 0 0;transition:height 0.3s}
+
+/* Key heatmap */
+.kbd-row{display:flex;gap:3px;margin-bottom:3px;justify-content:center}
+.kbd-key{
+  width:24px;height:24px;border-radius:4px;border:0.5px solid;
+  display:flex;align-items:center;justify-content:center;
+  font-size:9px;font-family:var(--mono);
+  transition:all 0.3s;
+}
+
+/* Score display */
+.score-row{display:flex;gap:12px;flex-wrap:wrap}
+.score-pill{
+  flex:1;min-width:70px;padding:12px;border-radius:10px;
+  border:0.5px solid var(--border2);text-align:center;
+}
+.score-num{font-size:28px;font-weight:300;font-family:var(--serif);line-height:1}
+.score-lbl{font-size:10px;color:var(--text3);margin-top:4px;letter-spacing:0.06em;text-transform:uppercase;font-family:var(--mono)}
+
+/* ─── SESSION APP ─── */
+#app-section{
+  padding:80px 0 0;
+  border-top:0.5px solid var(--border);
+  position:relative;
+}
+.app-header{text-align:center;padding:0 40px 60px}
+
+#app-root{max-width:780px;margin:0 auto;padding:0 40px 100px}
+
+/* App views */
+.app-view{display:none}.app-view.active{display:block}
+
+/* Shared card */
+.app-card{
+  background:var(--bg2);border:0.5px solid var(--border);
+  border-radius:16px;padding:24px 28px;margin-bottom:14px;
+}
+.app-card-sm{border-radius:12px;padding:16px 20px}
+
+/* Lbl */
+.albl{font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:var(--text3);font-family:var(--mono);margin-bottom:10px}
+
+/* Metric row */
+.mrow{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:0.5px solid var(--border)}
+.mrow:last-child{border-bottom:none}
+.mname{font-size:12px;color:var(--text2)}
+.mval{font-size:13px;font-family:var(--mono);font-weight:500}
+.mbadge{font-size:10px;padding:2px 7px;border-radius:20px;margin-left:6px}
+.ok{background:rgba(62,255,160,0.1);color:#3effa0}.warn{background:rgba(245,200,66,0.12);color:var(--amber)}.alrt{background:rgba(255,107,107,0.1);color:var(--red)}
+
+/* Buttons */
+.btn{cursor:pointer;font-family:var(--sans);border-radius:8px;transition:all 0.2s;border:none;font-size:13px;font-weight:500}
+.btn-primary{background:var(--green);color:#05080a;padding:12px 26px}
+.btn-primary:hover{transform:translateY(-1px);box-shadow:0 8px 24px rgba(62,255,160,0.2)}
+.btn-primary:disabled{background:var(--bg4);color:var(--text3);cursor:not-allowed;transform:none;box-shadow:none}
+.btn-ghost{background:transparent;color:var(--text2);padding:10px 20px;border:0.5px solid var(--border2)}
+.btn-ghost:hover{border-color:var(--green);color:var(--green)}
+.btn-danger{background:transparent;color:var(--red);padding:8px 16px;border:0.5px solid rgba(255,107,107,0.3)}
+.btn-danger:hover{background:rgba(255,107,107,0.06)}
+
+/* Progress bar */
+.prog-track{height:2px;background:var(--border);border-radius:2px;overflow:hidden}
+.prog-fill{height:100%;border-radius:2px;transition:width 0.3s,background 0.4s}
+
+/* Rings */
+.ring-row{display:flex;gap:28px;justify-content:center;flex-wrap:wrap}
+
+/* Drift bar */
+.drift-wrap{margin-bottom:10px}
+.drift-label{display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px}
+.drift-track{height:3px;background:var(--border);border-radius:2px;overflow:hidden}
+.drift-fill{height:100%;border-radius:2px;transition:width 1s ease}
+
+/* Flags */
+.flag-item{
+  display:flex;gap:10px;align-items:flex-start;
+  padding:12px 14px;border-radius:10px;margin-bottom:8px;
+  font-size:13px;line-height:1.6;border:0.5px solid;
+}
+.flag-pd{background:rgba(245,200,66,0.07);border-color:rgba(245,200,66,0.2)}
+.flag-ad{background:rgba(96,180,255,0.07);border-color:rgba(96,180,255,0.2)}
+.flag-info{background:var(--bg3);border-color:var(--border)}
+.flag-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;margin-top:6px}
+
+/* HT live viz */
+#ht-live-bars{display:flex;gap:2px;align-items:flex-end;height:40px;overflow:hidden}
+.ht-b{flex:1;min-width:2px;max-width:10px;border-radius:2px 2px 0 0;opacity:.75;animation:bar-in .15s ease}
+@keyframes bar-in{from{height:2px}}
+
+/* Sparkline wrapper */
+.spark-wrap{height:36px;width:100%}
+
+/* Session row */
+.sess-row{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:11px 0;border-bottom:0.5px solid var(--border);
+  cursor:pointer;transition:opacity .15s;
+}
+.sess-row:last-child{border-bottom:none}
+.sess-row:hover{opacity:.65}
+
+/* Calibration banner */
+.calib-banner{
+  padding:14px 18px;background:rgba(62,255,160,0.06);
+  border:0.5px solid rgba(62,255,160,0.2);border-radius:10px;
+  font-size:13px;color:var(--text2);line-height:1.65;margin-bottom:16px;
+}
+.calib-banner strong{color:var(--green);font-weight:500}
+
+/* Loading */
+#view-loading{
+  min-height:60vh;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:18px;text-align:center;padding:40px;
+}
+.spinner{
+  width:40px;height:40px;position:relative;
+}
+.spinner::before,.spinner::after{
+  content:'';position:absolute;border-radius:50%;
+}
+.spinner::before{
+  inset:0;border:1.5px solid var(--border2);
+}
+.spinner::after{
+  inset:0;border:1.5px solid transparent;
+  border-top-color:var(--green);
+  animation:spin .9s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Textarea */
+.app-textarea{
+  width:100%;min-height:210px;padding:18px 20px;
+  font-size:14px;font-family:var(--sans);line-height:1.8;
+  background:transparent;border:none;outline:none;resize:vertical;
+  color:var(--text);
+}
+.app-textarea::placeholder{color:var(--text3)}
+
+/* Profile pill */
+.profile-pill{display:inline-flex;align-items:center;font-size:12px;font-weight:500;padding:4px 12px;border-radius:20px}
+.pill-ok{background:rgba(62,255,160,0.1);color:var(--green)}
+.pill-watch{background:rgba(245,200,66,0.1);color:var(--amber)}
+.pill-alert{background:rgba(255,107,107,0.1);color:var(--red)}
+.pill-cal{background:rgba(96,180,255,0.1);color:var(--blue)}
+
+/* Fade up util */
+.fade-up{opacity:0;transform:translateY(24px);transition:opacity .7s cubic-bezier(.16,1,.3,1),transform .7s cubic-bezier(.16,1,.3,1)}
+.fade-up.visible{opacity:1;transform:translateY(0)}
+
+/* Grid helpers */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+
+/* Stat chip */
+.stat-chip{background:var(--bg3);border:0.5px solid var(--border);border-radius:10px;padding:14px 16px}
+.stat-chip-lbl{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;margin-bottom:4px}
+.stat-chip-val{font-size:24px;font-family:var(--serif);font-weight:300;line-height:1}
+</style>
+</head>
+<body>
+
+<!-- ─── NAV ─── -->
+<nav id="main-nav">
+  <div class="nav-logo">
+    <div class="nav-pulse"></div>
+    NeuroTrace
+  </div>
+  <div class="nav-right">
+    <a class="nav-link" href="#how">How it works</a>
+    <a class="nav-link" href="#app-section">Try it</a>
+    <button class="nav-cta" onclick="document.getElementById('app-section').scrollIntoView({behavior:'smooth'})">Launch Assessment</button>
+  </div>
+</nav>
+
+<!-- ─── HERO SCROLL ─── -->
+<section id="hero-scroll">
+  <div id="hero-sticky">
+    <div class="hero-grid"></div>
+
+    <!-- Ambient halos -->
+    <div class="halo halo-1">
+      <div class="halo-dot" style="top:-2px;left:50%;transform:translateX(-50%)"></div>
+      <div class="halo-dot" style="bottom:-2px;left:50%;transform:translateX(-50%)"></div>
+      <div class="halo-dot" style="left:-2px;top:50%;transform:translateY(-50%)"></div>
+      <div class="halo-dot" style="right:-2px;top:50%;transform:translateY(-50%)"></div>
+    </div>
+    <div class="halo halo-2"></div>
+    <div class="halo halo-3"></div>
+
+    <!-- Central neural orb -->
+    <div id="neural-orb">
+      <svg class="orb-svg" viewBox="0 0 480 480" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="orbGrad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#3effa0" stop-opacity="0.08"/>
+            <stop offset="60%" stop-color="#3effa0" stop-opacity="0.03"/>
+            <stop offset="100%" stop-color="#3effa0" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="coreGrad" cx="50%" cy="40%" r="50%">
+            <stop offset="0%" stop-color="#3effa0" stop-opacity="0.18"/>
+            <stop offset="100%" stop-color="#3effa0" stop-opacity="0.02"/>
+          </radialGradient>
+          <filter id="glow">
+            <feGaussianBlur stdDeviation="3" result="blur"/>
+            <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+          </filter>
+          <filter id="glow-sm">
+            <feGaussianBlur stdDeviation="1.5" result="blur"/>
+            <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+          </filter>
+        </defs>
+
+        <!-- Outer sphere wireframe -->
+        <circle cx="240" cy="240" r="200" stroke="rgba(62,255,160,0.12)" stroke-width="0.5"/>
+        <circle cx="240" cy="240" r="160" stroke="rgba(62,255,160,0.08)" stroke-width="0.5"/>
+        <circle cx="240" cy="240" r="120" stroke="rgba(62,255,160,0.06)" stroke-width="0.5"/>
+
+        <!-- Latitude lines -->
+        <ellipse cx="240" cy="240" rx="200" ry="60" stroke="rgba(62,255,160,0.08)" stroke-width="0.5"/>
+        <ellipse cx="240" cy="200" rx="185" ry="50" stroke="rgba(62,255,160,0.06)" stroke-width="0.5"/>
+        <ellipse cx="240" cy="280" rx="185" ry="50" stroke="rgba(62,255,160,0.06)" stroke-width="0.5"/>
+        <ellipse cx="240" cy="160" rx="155" ry="38" stroke="rgba(62,255,160,0.04)" stroke-width="0.5"/>
+        <ellipse cx="240" cy="320" rx="155" ry="38" stroke="rgba(62,255,160,0.04)" stroke-width="0.5"/>
+
+        <!-- Longitude lines -->
+        <ellipse cx="240" cy="240" rx="60" ry="200" stroke="rgba(62,255,160,0.08)" stroke-width="0.5"/>
+        <ellipse cx="240" cy="240" rx="120" ry="200" stroke="rgba(62,255,160,0.06)" stroke-width="0.5"/>
+        <ellipse cx="240" cy="240" rx="160" ry="200" stroke="rgba(62,255,160,0.05)" stroke-width="0.5"/>
+
+        <!-- Neural network nodes -->
+        <g filter="url(#glow)">
+          <!-- Core nodes -->
+          <circle cx="240" cy="240" r="8" fill="rgba(62,255,160,0.9)" filter="url(#glow)"/>
+          <circle cx="240" cy="240" r="18" fill="none" stroke="rgba(62,255,160,0.3)" stroke-width="1"/>
+
+          <!-- Primary nodes -->
+          <circle cx="320" cy="190" r="5" fill="rgba(62,255,160,0.8)"/>
+          <circle cx="160" cy="185" r="5" fill="rgba(62,255,160,0.8)"/>
+          <circle cx="300" cy="310" r="5" fill="rgba(62,255,160,0.8)"/>
+          <circle cx="175" cy="305" r="5" fill="rgba(62,255,160,0.8)"/>
+          <circle cx="240" cy="120" r="5" fill="rgba(62,255,160,0.8)"/>
+          <circle cx="240" cy="365" r="4" fill="rgba(62,255,160,0.6)"/>
+          <circle cx="100" cy="240" r="4" fill="rgba(62,255,160,0.6)"/>
+          <circle cx="380" cy="240" r="4" fill="rgba(62,255,160,0.6)"/>
+
+          <!-- Secondary nodes -->
+          <circle cx="355" cy="155" r="3" fill="rgba(62,255,160,0.5)"/>
+          <circle cx="125" cy="150" r="3" fill="rgba(62,255,160,0.5)"/>
+          <circle cx="350" cy="335" r="3" fill="rgba(62,255,160,0.4)"/>
+          <circle cx="130" cy="330" r="3" fill="rgba(62,255,160,0.4)"/>
+          <circle cx="195" cy="100" r="3" fill="rgba(62,255,160,0.4)"/>
+          <circle cx="285" cy="100" r="3" fill="rgba(62,255,160,0.4)"/>
+          <circle cx="195" cy="385" r="3" fill="rgba(62,255,160,0.35)"/>
+          <circle cx="285" cy="380" r="3" fill="rgba(62,255,160,0.35)"/>
+        </g>
+
+        <!-- Neural connections -->
+        <g stroke="rgba(62,255,160,0.25)" stroke-width="0.75" fill="none">
+          <line x1="240" y1="240" x2="320" y2="190"/>
+          <line x1="240" y1="240" x2="160" y2="185"/>
+          <line x1="240" y1="240" x2="300" y2="310"/>
+          <line x1="240" y1="240" x2="175" y2="305"/>
+          <line x1="240" y1="240" x2="240" y2="120"/>
+          <line x1="240" y1="240" x2="100" y2="240"/>
+          <line x1="240" y1="240" x2="380" y2="240"/>
+          <line x1="240" y1="240" x2="240" y2="365"/>
+        </g>
+        <g stroke="rgba(62,255,160,0.14)" stroke-width="0.5" fill="none">
+          <line x1="320" y1="190" x2="355" y2="155"/>
+          <line x1="320" y1="190" x2="380" y2="240"/>
+          <line x1="320" y1="190" x2="300" y2="310"/>
+          <line x1="160" y1="185" x2="125" y2="150"/>
+          <line x1="160" y1="185" x2="100" y2="240"/>
+          <line x1="160" y1="185" x2="175" y2="305"/>
+          <line x1="240" y1="120" x2="195" y2="100"/>
+          <line x1="240" y1="120" x2="285" y2="100"/>
+          <line x1="300" y1="310" x2="350" y2="335"/>
+          <line x1="175" y1="305" x2="130" y2="330"/>
+          <line x1="175" y1="305" x2="195" y2="385"/>
+          <line x1="300" y1="310" x2="285" y2="380"/>
+          <line x1="355" y1="155" x2="285" y2="100"/>
+          <line x1="125" y1="150" x2="195" y2="100"/>
+          <line x1="100" y1="240" x2="125" y2="150"/>
+          <line x1="100" y1="240" x2="130" y2="330"/>
+          <line x1="380" y1="240" x2="355" y2="155"/>
+          <line x1="380" y1="240" x2="350" y2="335"/>
+        </g>
+
+        <!-- Animated signal pulse along core connections -->
+        <circle r="3" fill="rgba(62,255,160,0.9)">
+          <animateMotion dur="3s" repeatCount="indefinite" path="M240,240 L320,190 L355,155 L285,100 L240,120 L195,100 L125,150 L100,240 L130,330 L175,305 L240,240"/>
+        </circle>
+        <circle r="2" fill="rgba(62,255,160,0.7)">
+          <animateMotion dur="4s" repeatCount="indefinite" begin="-1.5s" path="M240,240 L160,185 L100,240 L130,330 L300,310 L380,240 L320,190 L240,240"/>
+        </circle>
+
+        <!-- Core glow fill -->
+        <circle cx="240" cy="240" r="200" fill="url(#orbGrad)"/>
+        <circle cx="240" cy="200" r="100" fill="url(#coreGrad)"/>
+
+        <!-- Tick marks on outer ring -->
+        <g stroke="rgba(62,255,160,0.35)" stroke-width="1">
+          <line x1="240" y1="38" x2="240" y2="52"/>
+          <line x1="240" y1="428" x2="240" y2="442"/>
+          <line x1="38" y1="240" x2="52" y2="240"/>
+          <line x1="428" y1="240" x2="442" y2="240"/>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Text panels -->
+    <div class="hero-panel" id="panel-0">
+      <div class="panel-tag">Passive monitoring</div>
+      <h1 class="panel-title">Your typing reveals<br/><em>what symptoms hide.</em></h1>
+      <p class="panel-body">NeuroTrace extracts clinically-validated biomarkers from keystroke timing — not text content. No wearables. No clinical visits.</p>
+      <div class="panel-stat">
+        <div class="stat-item"><span class="stat-val">0.92</span>AUC for PD detection</div>
+        <div class="stat-item"><span class="stat-val">96%</span>RL_SD sensitivity</div>
+      </div>
+    </div>
+
+    <div class="hero-panel" id="panel-1">
+      <div class="panel-tag">The key finding</div>
+      <h2 class="panel-title">Hold time,<br/>not typing<br/><em>speed.</em></h2>
+      <p class="panel-body">Subcortical mechanisms control how long you press a key. Unlike typing speed, this signal cannot be consciously adjusted — making it a true physiological biomarker.</p>
+    </div>
+
+    <div class="hero-panel" id="panel-2">
+      <div class="panel-tag">Three feature maps</div>
+      <h2 class="panel-title">GEN · ASYM<br/><em>· COG</em></h2>
+      <p class="panel-body">Global hold-time dynamics, right-vs-left hand asymmetry, and cognitive motor planning on control keys — the three validated feature maps from Giancardo et al.</p>
+      <div class="panel-stat">
+        <div class="stat-item"><span class="stat-val">29.9%</span>longer HT in PD</div>
+        <div class="stat-item"><span class="stat-val">100ms</span>healthy baseline</div>
+      </div>
+    </div>
+
+    <div class="hero-panel" id="panel-3">
+      <div class="panel-tag">Personal calibration</div>
+      <h2 class="panel-title"><em>You</em> are<br/>the baseline.</h2>
+      <p class="panel-body">NeuroTrace compares you to yourself — not to a clinical population average. Session 1 calibrates your personal norm. Signals only appear when your own metrics drift.</p>
+    </div>
+
+    <div class="scroll-hint">
+      <div class="scroll-line"></div>
+      scroll
+    </div>
+  </div>
+</section>
+
+<!-- ─── HOW IT WORKS ─── -->
+<section id="how">
+  <div class="how-bg"></div>
+  <div class="how-header fade-up">
+    <div class="section-tag">The science</div>
+    <h2 class="section-title">How <em>NeuroTrace</em> works</h2>
+  </div>
+
+  <div class="pipeline">
+    <div class="pipeline-track">
+
+      <!-- Step 1 -->
+      <div class="pipe-step" id="ps-1">
+        <div class="pipe-content">
+          <div class="pipe-num">01</div>
+          <div class="pipe-label">You type naturally.</div>
+          <p class="pipe-desc">A silent background engine captures every keydown and keyup event to the millisecond. You write a 100-word prompt response. Your text is discarded — only the timing is kept.</p>
+          <span class="pipe-badge">Privacy-first · No text stored</span>
+        </div>
+        <div class="pipe-center">
+          <div class="pipe-node">01</div>
+        </div>
+        <div class="pipe-visual">
+          <div class="vis-card">
+            <div class="albl">Live keystroke capture</div>
+            <div class="waveform" id="demo-waveform"></div>
+            <div style="font-size:11px;color:var(--text3);font-family:var(--mono);margin-top:6px">HT filter: [20ms, 700ms] · FT filter: [0ms, 3000ms]</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 2 -->
+      <div class="pipe-step" id="ps-2">
+        <div class="pipe-visual">
+          <div class="vis-card">
+            <div class="albl">Key heatmap — ASYM detection</div>
+            <div id="demo-kbd"></div>
+            <div style="display:flex;justify-content:space-between;margin-top:10px;font-size:10px;font-family:var(--mono);color:var(--text3)">
+              <span style="color:var(--blue)">■ Left hand</span>
+              <span style="color:var(--green)">■ Right hand</span>
+              <span>Brightness = HT</span>
+            </div>
+          </div>
+        </div>
+        <div class="pipe-center">
+          <div class="pipe-node">02</div>
+        </div>
+        <div class="pipe-content">
+          <div class="pipe-num">02</div>
+          <div class="pipe-label">Three feature maps extracted.</div>
+          <p class="pipe-desc">The GEN map captures global hold-time dynamics. The ASYM map computes absolute right-vs-left hand hold-time difference — PD onset is characteristically unilateral. The COG map tracks backspace and space key hold times as cognitive motor planning signals.</p>
+          <span class="pipe-badge">nQi threshold: 0.047 in-clinic · 0.067 at-home</span>
+        </div>
+      </div>
+
+      <!-- Step 3 -->
+      <div class="pipe-step" id="ps-3">
+        <div class="pipe-content">
+          <div class="pipe-num">03</div>
+          <div class="pipe-label">neuroQWERTY index computed.</div>
+          <p class="pipe-desc">The SD of successive log-transformed hold-time differences — the exact formula from Giancardo et al. that predicts PD with 0.92 AUC. Not typing speed. Not flight time variance. The subcortical irregularity in hold-time <em>changes</em>.</p>
+          <span class="pipe-badge">96% sensitivity for PD · 97.9% for MCI</span>
+        </div>
+        <div class="pipe-center">
+          <div class="pipe-node">03</div>
+        </div>
+        <div class="pipe-visual">
+          <div class="vis-card">
+            <div class="albl">Hold-time fluctuation series</div>
+            <div id="demo-nqi-chart" style="position:relative;height:70px;margin:8px 0">
+              <svg id="nqi-svg" width="100%" height="70" viewBox="0 0 300 70" preserveAspectRatio="none"></svg>
+            </div>
+            <div style="display:flex;gap:16px;font-size:11px;font-family:var(--mono);color:var(--text3)">
+              <span style="color:var(--green)">— Healthy</span>
+              <span style="color:var(--red)">— PD pattern</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 4 -->
+      <div class="pipe-step" id="ps-4">
+        <div class="pipe-visual">
+          <div class="vis-card">
+            <div class="albl">Baseline drift analysis</div>
+            <div id="demo-drift"></div>
+          </div>
+        </div>
+        <div class="pipe-center">
+          <div class="pipe-node">04</div>
+        </div>
+        <div class="pipe-content">
+          <div class="pipe-num">04</div>
+          <div class="pipe-label">Compared to <em>your</em> baseline.</div>
+          <p class="pipe-desc">PD patients show only 29.9% longer hold times on average — with enormous individual variability. Absolute thresholds fail. NeuroTrace compares each metric to your personal sessions 1–3 average. Signals only appear when your own pattern drifts substantially.</p>
+          <span class="pipe-badge">Drift threshold: 20–35% from personal norm</span>
+        </div>
+      </div>
+
+      <!-- Step 5 -->
+      <div class="pipe-step" id="ps-5">
+        <div class="pipe-content">
+          <div class="pipe-num">05</div>
+          <div class="pipe-label">Score. Flag. Report.</div>
+          <p class="pipe-desc">Motor and linguistic biomarkers are synthesised into three indices. Clinical flags include the specific research citation and the exact drift percentage. A structured report is generated for every session, trackable longitudinally over weeks.</p>
+          <span class="pipe-badge">Motor · Linguistic · Longitudinal trajectory</span>
+        </div>
+        <div class="pipe-center">
+          <div class="pipe-node">05</div>
+        </div>
+        <div class="pipe-visual">
+          <div class="vis-card">
+            <div class="albl">Session scores</div>
+            <div class="score-row">
+              <div class="score-pill" style="border-color:rgba(62,255,160,0.3)">
+                <div class="score-num" style="color:var(--green)">87</div>
+                <div class="score-lbl">Overall</div>
+              </div>
+              <div class="score-pill" style="border-color:rgba(62,255,160,0.3)">
+                <div class="score-num" style="color:var(--green)">91</div>
+                <div class="score-lbl">Motor</div>
+              </div>
+              <div class="score-pill" style="border-color:rgba(245,200,66,0.3)">
+                <div class="score-num" style="color:var(--amber)">74</div>
+                <div class="score-lbl">Linguistic</div>
+              </div>
+            </div>
+            <div style="margin-top:14px;padding:10px 12px;background:var(--bg3);border-radius:8px;font-size:12px;color:var(--text2);line-height:1.6">
+              <span style="color:var(--green);font-family:var(--mono);font-size:10px">● Within baseline</span><br/>
+              All motor biomarkers consistent with your personal norm. No meaningful drift detected.
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /pipeline-track -->
+  </div><!-- /pipeline -->
+</section>
+
+<!-- ─── APP SECTION ─── -->
+<section id="app-section">
+  <div class="app-header fade-up">
+    <div class="section-tag">Try it now</div>
+    <h2 class="section-title">Your first <em>session</em></h2>
+    <p style="font-size:15px;color:var(--text2);max-width:480px;margin:16px auto 0;line-height:1.7">Session 1 establishes your personal baseline. No flags are generated until session 2 — when your metrics are compared against your own norm.</p>
+  </div>
+
+  <div id="app-root">
+
+    <!-- LANDING VIEW -->
+    <div id="view-start" class="app-view active">
+      <div class="app-card" style="text-align:center;padding:48px 40px">
+        <div style="width:64px;height:64px;border-radius:50%;border:1.5px solid rgba(62,255,160,0.3);display:flex;align-items:center;justify-content:center;margin:0 auto 24px;background:var(--green3)">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="1.5"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 18a8 8 0 1 1 8-8 8 8 0 0 1-8 8z"/><path d="M12 6v6l4 2"/></svg>
+        </div>
+        <h3 style="font-family:var(--serif);font-size:28px;font-weight:300;margin-bottom:10px">Ready to begin</h3>
+        <p style="font-size:13px;color:var(--text2);line-height:1.7;margin-bottom:28px;max-width:360px;margin-left:auto;margin-right:auto">You will write a 100-word prompt response. Your text is never stored — only keystroke timing data is retained locally.</p>
+        <button class="btn btn-primary" onclick="startSession()" style="font-size:14px;padding:13px 32px">
+          Launch Assessment →
+        </button>
+        <div id="start-dash-link" style="display:none;margin-top:14px">
+          <button class="btn btn-ghost btn-sm" onclick="showDash()">View dashboard</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TYPING VIEW -->
+    <div id="view-typing" class="app-view">
+      <div class="calib-banner" id="calib-banner" style="display:none">
+        <strong>Calibration session.</strong> This records your personal hold-time baseline. Type naturally — no faster or slower than usual.
+      </div>
+      <div class="app-card app-card-sm" style="margin-bottom:12px;background:var(--bg3)">
+        <div class="albl">Assessment prompt</div>
+        <p id="prompt-txt" style="font-size:15px;line-height:1.65;font-style:italic;color:var(--text2)"></p>
+      </div>
+
+      <!-- HT live visualiser -->
+      <div style="margin-bottom:10px;padding:10px 16px;background:var(--bg2);border:0.5px solid var(--border);border-radius:10px;display:flex;align-items:flex-end;gap:2px;min-height:54px" id="ht-live-wrap">
+        <div id="ht-live-bars" style="display:flex;gap:2px;align-items:flex-end;height:36px;flex:1;overflow:hidden"></div>
+        <div style="font-size:10px;color:var(--text3);font-family:var(--mono);padding-left:10px;white-space:nowrap;align-self:center" id="ht-live-label">awaiting keystrokes</div>
+      </div>
+
+      <div class="app-card" style="padding:0;overflow:hidden">
+        <textarea class="app-textarea" id="main-ta" placeholder="Write your response here…" onkeydown="onKD(event)" onkeyup="onKU(event)" oninput="onInput()"></textarea>
+        <div style="padding:12px 18px;border-top:0.5px solid var(--border);display:flex;align-items:center;gap:14px;background:var(--bg3)">
+          <div style="flex:1">
+            <div class="prog-track"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+            <div style="font-size:11px;color:var(--text3);margin-top:5px;font-family:var(--mono)">
+              <span id="wc-display">0</span> / 100 words · <span id="ks-display">0</span> keystrokes captured
+            </div>
+          </div>
+          <button class="btn btn-primary" id="analyse-btn" disabled onclick="runAnalysis()">Analyse</button>
+        </div>
+      </div>
+      <p style="text-align:center;font-size:11px;color:var(--text3);margin-top:10px">Text is discarded after analysis · Only timing numbers stored locally</p>
+    </div>
+
+    <!-- LOADING VIEW -->
+    <div id="view-loading" class="app-view">
+      <div class="spinner"></div>
+      <div style="font-family:var(--serif);font-size:22px;font-weight:300">Analysing session</div>
+      <div id="loading-msg" style="font-size:13px;color:var(--green);font-family:var(--mono)"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px">
+        <span style="font-size:11px;color:var(--text3);padding:3px 10px;border:0.5px solid var(--border);border-radius:20px">Hold-time extraction</span>
+        <span style="font-size:11px;color:var(--text3);padding:3px 10px;border:0.5px solid var(--border);border-radius:20px">nQi computation</span>
+        <span style="font-size:11px;color:var(--text3);padding:3px 10px;border:0.5px solid var(--border);border-radius:20px">Baseline comparison</span>
+      </div>
+    </div>
+
+    <!-- REPORT VIEW -->
+    <div id="view-report" class="app-view">
+      <div id="report-container"></div>
+    </div>
+
+    <!-- DASHBOARD VIEW -->
+    <div id="view-dashboard" class="app-view">
+      <div id="dash-container"></div>
+    </div>
+
+  </div><!-- /app-root -->
+</section>
+
+<!-- Footer -->
+<footer style="border-top:0.5px solid var(--border);padding:40px 52px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+  <div style="display:flex;align-items:center;gap:8px;font-family:var(--serif);font-size:16px">
+    <div class="nav-pulse"></div> NeuroTrace
+  </div>
+  <div style="font-size:11px;color:var(--text3);line-height:1.7;max-width:480px;text-align:center">
+    Research monitoring tool · Not a medical device · Based on Giancardo et al. (2016), Arroyo-Gallego et al. (2018), Liu et al. (2023)
+  </div>
+  <div style="font-size:11px;color:var(--text3);font-family:var(--mono)">v4.0 · Hold-time engine</div>
+</footer>
+
+<script>
+// ─── SCROLL HERO ───
+const heroScroll=document.getElementById('hero-scroll');
+const orb=document.getElementById('neural-orb');
+const panels=[0,1,2,3].map(i=>document.getElementById('panel-'+i));
+const nav=document.getElementById('main-nav');
+
+function updateHero(){
+  const rect=heroScroll.getBoundingClientRect();
+  const total=heroScroll.offsetHeight-window.innerHeight;
+  const scrolled=Math.max(0,-rect.top);
+  const pct=Math.min(1,scrolled/total);
+
+  // Nav scroll state
+  if(scrolled>60)nav.classList.add('scrolled');
+  else nav.classList.remove('scrolled');
+
+  // Orb rotation — smooth 3D rotation driven by scroll
+  const rotY=pct*340; // degrees Y
+  const rotX=Math.sin(pct*Math.PI*1.5)*18; // gentle X wobble
+  const scale=1+Math.sin(pct*Math.PI)*0.06; // subtle breathe
+  orb.style.transform=`translate(-50%,-50%) rotateY(${rotY}deg) rotateX(${rotX}deg) scale(${scale})`;
+
+  // Panel visibility by scroll phase
+  const phase=pct*4; // 0–4
+  panels.forEach((p,i)=>{
+    if(!p)return;
+    const active=phase>=i*0.85&&phase<(i+1)*0.85+0.4;
+    if(active)p.classList.add('visible');
+    else p.classList.remove('visible');
+  });
+}
+
+// ─── INTERSECTION OBSERVER for pipeline + fade-up ───
+const io=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting){e.target.classList.add('revealed','visible');io.unobserve(e.target)}
+  });
+},{threshold:0.2});
+document.querySelectorAll('.pipe-step,.fade-up').forEach(el=>io.observe(el));
+
+window.addEventListener('scroll',updateHero,{passive:true});
+updateHero();
+
+// ─── HOW-IT-WORKS DEMO VISUALS ───
+function buildWaveform(){
+  const wf=document.getElementById('demo-waveform');
+  if(!wf)return;
+  const heights=[18,35,22,48,15,40,28,55,12,38,25,60,20,45,30,52,17,42,27,50,14,36,23,46,19,41];
+  wf.innerHTML=heights.map((h,i)=>{
+    const col=i%3===0?'var(--green)':i%3===1?'rgba(62,255,160,0.5)':'rgba(62,255,160,0.3)';
+    return`<div class="wf-bar" style="height:${h}px;width:100%;background:${col}"></div>`;
+  }).join('');
+}
+buildWaveform();
+
+function buildKbd(){
+  const kbd=document.getElementById('demo-kbd');
+  if(!kbd)return;
+  const rows=[
+    ['Q','W','E','R','T','Y','U','I','O','P'],
+    ['A','S','D','F','G','H','J','K','L'],
+    ['Z','X','C','V','B','N','M']
+  ];
+  const rightSet=new Set(['Y','U','I','O','P','H','J','K','L','N','M']);
+  const htVariants=[0.3,0.5,0.4,0.7,0.6,0.55,0.45,0.8,0.35,0.65];
+  kbd.innerHTML=rows.map(row=>`<div class="kbd-row">${row.map((k,i)=>{
+    const isRight=rightSet.has(k);
+    const alpha=htVariants[i%htVariants.length];
+    const col=isRight?`rgba(62,255,160,${alpha})`:`rgba(96,180,255,${alpha})`;
+    const borderCol=isRight?`rgba(62,255,160,${alpha*0.8})`:`rgba(96,180,255,${alpha*0.8})`;
+    return`<div class="kbd-key" style="background:${col};border-color:${borderCol};color:rgba(255,255,255,0.7)">${k}</div>`;
+  }).join('')}</div>`).join('');
+}
+buildKbd();
+
+function buildNQiChart(){
+  const svg=document.getElementById('nqi-svg');
+  if(!svg)return;
+  // Healthy series: low variance, tight
+  const healthy=[35,38,33,37,36,34,39,35,37,33,36,38,34,36,35];
+  // PD series: high variance, irregular
+  const pd=[35,52,20,68,15,60,22,58,18,72,12,65,28,70,14];
+  const w=300,h=70;
+  const mn=10,mx=80,rng=mx-mn;
+  const pts=(arr,offset=0)=>arr.map((v,i)=>`${i/(arr.length-1)*w},${h-((v-mn)/rng)*(h-8)-4+offset}`).join(' ');
+  svg.innerHTML=`
+    <polyline points="${pts(healthy)}" fill="none" stroke="rgba(62,255,160,0.6)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="${pts(pd)}" fill="none" stroke="rgba(255,107,107,0.6)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="4,2"/>
+    ${healthy.map((v,i)=>`<circle cx="${i/(healthy.length-1)*w}" cy="${h-((v-mn)/rng)*(h-8)-4}" r="2" fill="rgba(62,255,160,0.8)"/>`).join('')}
+  `;
+}
+buildNQiChart();
+
+function buildDriftDemo(){
+  const el=document.getElementById('demo-drift');
+  if(!el)return;
+  const metrics=[
+    {label:'Mean hold time',val:8,col:'var(--green)'},
+    {label:'neuroQWERTY index',val:22,col:'var(--amber)'},
+    {label:'Hand asymmetry',val:5,col:'var(--green)'},
+    {label:'MATTR diversity',val:12,col:'var(--green)'},
+  ];
+  el.innerHTML=metrics.map(m=>`
+    <div style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px">
+        <span style="color:var(--text2)">${m.label}</span>
+        <span style="font-family:var(--mono);font-size:11px;color:${m.col}">↑${m.val}% from baseline</span>
+      </div>
+      <div style="height:3px;background:var(--border);border-radius:2px;overflow:hidden">
+        <div style="height:100%;width:${m.val}%;background:${m.col};border-radius:2px"></div>
+      </div>
+    </div>
+  `).join('');
+}
+buildDriftDemo();
+
+// ─── ANALYSIS ENGINE ───
+const RIGHT_KEYS=new Set(['y','u','i','o','p','h','j','k','l','n','m','Y','U','I','O','P','H','J','K','L','N','M','6','7','8','9','0']);
+const LEFT_KEYS=new Set(['q','w','e','r','t','a','s','d','f','g','z','x','c','v','b','Q','W','E','R','T','A','S','D','F','G','Z','X','C','V','B','1','2','3','4','5']);
+const FUNC_WORDS=new Set(['the','a','an','and','or','but','if','because','as','until','while','of','at','by','for','with','about','into','through','before','after','to','from','in','out','on','off','over','under','then','i','you','he','she','it','we','they','what','which','who','this','that','these','those','am','is','are','was','were','be','been','being','have','has','had','do','does','did','will','would','could','should','may','might','must','can','its','my','your','his','her','our','their','me','him','us','them','just','so','very','too','also','not','no','yes','well','now','here','there','when','where','how','all','both','each','few','more','most','other','some','such','than','same','own','any','every']);
+const PRON=new Set(['i','you','he','she','it','we','they','me','him','her','us','them','this','that','these','those']);
+const SUB=new Set(['because','although','while','since','unless','whereas','when','after','before','until','whether','which','who','whom','that','if','though','even']);
+const HEDGES=new Set(['maybe','perhaps','basically','actually','probably','somewhat','rather','quite','fairly','almost','generally','typically','usually','sometimes','thing','stuff','whatever','anyway','somehow','apparently']);
+
+const PROMPTS=[
+  "Describe your morning routine in as much detail as you can. What do you do first, what do you typically think about, and how does the day begin to unfold?",
+  "Think of a place that has meant a great deal to you at some point in your life. Describe it fully — what it looked like, sounded like, felt like, and why it mattered.",
+  "Explain how you would teach something you know well to someone who knows nothing about it. Walk through each step carefully, as if speaking to a curious beginner.",
+  "Write about a decision you made that turned out differently than you expected. What did you decide, what happened, and what did you take away from it?",
+  "Describe in detail what a typical working or studying day looks like for you from start to finish. Be as specific as you can about the order and feeling of things."
+];
+
+const mn=a=>a.length?a.reduce((s,v)=>s+v,0)/a.length:0;
+const sdFn=a=>{if(a.length<2)return 0;const m=mn(a);return Math.sqrt(a.reduce((s,v)=>s+Math.pow(v-m,2),0)/a.length)};
+const cvFn=a=>{const m=mn(a);return m>0?sdFn(a)/m:0};
+
+let sessions=[];try{sessions=JSON.parse(localStorage.getItem('nt_v4')||'[]')}catch(e){}
+
+let aKeys={},lastKU=null,lastKD=null;
+let htAll=[],htRight=[],htLeft=[],htSpace=[],htBS=[];
+let ftAll=[],ftRR=[],ftPP=[];
+let bsCount=0;
+let recentHTs=[];
+
+function showView(id){
+  document.querySelectorAll('.app-view').forEach(v=>v.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function startSession(){
+  const sn=sessions.length+1;
+  document.getElementById('calib-banner').style.display=sn===1?'block':'none';
+  document.getElementById('prompt-txt').textContent=PROMPTS[(sn-1)%PROMPTS.length];
+  document.getElementById('main-ta').value='';
+  document.getElementById('wc-display').textContent='0';
+  document.getElementById('ks-display').textContent='0';
+  document.getElementById('prog-fill').style.width='0%';
+  document.getElementById('prog-fill').style.background='rgba(62,255,160,0.4)';
+  document.getElementById('analyse-btn').disabled=true;
+  document.getElementById('ht-live-bars').innerHTML='';
+  document.getElementById('ht-live-label').textContent='awaiting keystrokes';
+  htAll=[];htRight=[];htLeft=[];htSpace=[];htBS=[];
+  ftAll=[];ftRR=[];ftPP=[];
+  aKeys={};lastKU=null;lastKD=null;bsCount=0;recentHTs=[];
+  showView('view-typing');
+  setTimeout(()=>document.getElementById('main-ta').focus(),80);
+}
+
+function onKD(e){
+  if(e.repeat)return;
+  const n=performance.now();
+  aKeys[e.key]=n;
+  if(e.key==='Backspace')bsCount++;
+  if(lastKU!==null){const f=n-lastKU;if(f>=0&&f<3000)ftAll.push(f)}
+  if(lastKD!==null){const p=n-lastKD;if(p>=0&&p<3000)ftPP.push(p)}
+  lastKD=n;
+}
+
+function onKU(e){
+  const n=performance.now();
+  if(aKeys[e.key]!==undefined){
+    const h=n-aKeys[e.key];
+    if(h>=20&&h<=700){
+      htAll.push(h);
+      recentHTs.push(h);
+      if(recentHTs.length>55)recentHTs.shift();
+      updateHTVis(h);
+      if(RIGHT_KEYS.has(e.key))htRight.push(h);
+      else if(LEFT_KEYS.has(e.key))htLeft.push(h);
+      if(e.key===' ')htSpace.push(h);
+      if(e.key==='Backspace')htBS.push(h);
+    }
+    delete aKeys[e.key];
+  }
+  if(lastKU!==null){const r=n-lastKU;if(r>=0&&r<3000)ftRR.push(r)}
+  lastKU=n;
+}
+
+function updateHTVis(latest){
+  const bars=document.getElementById('ht-live-bars');
+  const lbl=document.getElementById('ht-live-label');
+  const maxV=Math.max(...recentHTs,200);
+  bars.innerHTML=recentHTs.map(h=>{
+    const hp=Math.round((h/maxV)*34)+2;
+    const col=h>300?'var(--red)':h>150?'var(--amber)':'var(--green)';
+    return`<div class="ht-b" style="height:${hp}px;background:${col}"></div>`;
+  }).join('');
+  lbl.textContent=`HT: ${Math.round(latest)}ms`;
+  document.getElementById('ks-display').textContent=htAll.length;
+}
+
+function onInput(){
+  const t=document.getElementById('main-ta').value;
+  const wc=t.trim()?t.trim().split(/\s+/).length:0;
+  document.getElementById('wc-display').textContent=wc;
+  const pct=Math.min(100,(wc/100)*100);
+  document.getElementById('prog-fill').style.width=pct+'%';
+  document.getElementById('prog-fill').style.background=wc>=100?'var(--green)':'rgba(62,255,160,0.4)';
+  const ok=wc>=100&&htAll.length>=40;
+  document.getElementById('analyse-btn').disabled=!ok;
+}
+
+function extractMotor(){
+  const mHT=mn(htAll),sdHT=sdFn(htAll),cvHT=cvFn(htAll);
+  let nQi=0;
+  if(htAll.length>=20){
+    const lh=htAll.filter(h=>h>0).map(h=>Math.log(h));
+    const df=[];for(let i=1;i<lh.length;i++)df.push(lh[i]-lh[i-1]);
+    nQi=sdFn(df);
+  }
+  const sdRR=sdFn(ftRR),sdFT=sdFn(ftAll);
+  let asym=0,asymRatio=0;
+  if(htRight.length>=5&&htLeft.length>=5){
+    const mR=mn(htRight),mL=mn(htLeft);
+    asym=Math.abs(mR-mL);
+    asymRatio=asym/Math.max(mR,mL);
+  }
+  const mHTbs=mn(htBS),mHTsp=mn(htSpace);
+  const cogLoad=htBS.length>=3&&mHT>0?mHTbs/mHT:1;
+  const mFT=mn(ftAll),cvFT=cvFn(ftAll);
+  return{mHT,sdHT,cvHT,nQi,sdRR,sdFT,asym,asymRatio,cogLoad,mFT,cvFT,mHTbs,mHTsp,n:htAll.length,nRight:htRight.length,nLeft:htLeft.length,bsCount};
+}
+
+function extractLinguistic(text){
+  const words=(text.toLowerCase().match(/\b[a-z']+\b/g)||[]);
+  if(words.length<20)return null;
+  const wSz=Math.min(30,Math.floor(words.length/2));
+  let ms=0,mw=0;
+  for(let i=0;i<=words.length-wSz;i++){ms+=new Set(words.slice(i,i+wSz)).size/wSz;mw++}
+  const mattr=mw>0?ms/mw:new Set(words).size/words.length;
+  const content=words.filter(w=>!FUNC_WORDS.has(w));
+  const id=(content.length/words.length)*10;
+  const bg={};
+  for(let i=0;i<words.length-1;i++){const k=words[i]+' '+words[i+1];bg[k]=(bg[k]||0)+1}
+  const reps=Object.values(bg).filter(v=>v>1).length;
+  const per=Object.keys(bg).length>0?reps/Object.keys(bg).length:0;
+  const sents=text.split(/[.!?]+/).map(s=>s.trim()).filter(s=>s.length>3);
+  const mlu=sents.length>0?mn(sents.map(s=>(s.match(/\b\w+\b/g)||[]).length)):0;
+  const pronC=words.filter(w=>PRON.has(w)).length;
+  const nounApx=words.filter(w=>!FUNC_WORDS.has(w)&&!PRON.has(w)&&w.length>3).length;
+  const pnr=nounApx>0?pronC/nounApx:0;
+  const synC=words.filter(w=>SUB.has(w)).length;
+  const synt=sents.length>0?synC/sents.length:0;
+  return{mattr,id,per,mlu,pnr,synt,wc:words.length,sc:sents.length};
+}
+
+function getBaseline(){
+  const src=sessions.slice(0,Math.min(3,sessions.length));
+  if(!src.length)return null;
+  return{
+    mHT:mn(src.map(s=>s.m.mHT)),nQi:mn(src.map(s=>s.m.nQi)),
+    sdRR:mn(src.map(s=>s.m.sdRR)),asymRatio:mn(src.map(s=>s.m.asymRatio)),
+    cogLoad:mn(src.map(s=>s.m.cogLoad)),
+    mattr:mn(src.map(s=>s.l.mattr)),id:mn(src.map(s=>s.l.id)),
+    per:mn(src.map(s=>s.l.per)),mlu:mn(src.map(s=>s.l.mlu))
+  };
+}
+
+function driftPct(cur,base,key,dir){
+  if(!base||!base[key]||base[key]===0)return 0;
+  const d=(cur-base[key])/Math.abs(base[key]);
+  return dir==='up'?d:-d;
+}
+
+function synthesize(motor,ling,sn){
+  const isCalib=sn<=1;
+  const base=sn>1?getBaseline():null;
+  if(isCalib)return{motorScore:100,lingScore:100,overall:100,profile:'calibrating',profileData:{label:'Calibration session',cls:'cal',summary:'Your personal hold-time baseline has been recorded. No signals are generated in session 1. Return in 1–3 days — all future comparisons will be against your own baseline, not a population average.'},flags:[],notes:[],isCalib:true,base:null};
+  let mS=100,lS=100;
+  const flags=[],notes=[];
+
+  const htD=base?driftPct(motor.mHT,base,'mHT','up'):0;
+  if(htD>0.35){mS-=22;flags.push({t:`Hold time elevated ${Math.round(htD*100)}% above your baseline (${Math.round(motor.mHT)}ms vs your norm of ${Math.round(base.mHT)}ms). Hold time is controlled by subcortical mechanisms — unlike typing speed, it cannot be consciously adjusted and is the primary PD biomarker in the MIT neuroQWERTY dataset.`,type:'pd'})}
+  else if(htD>0.2){mS-=8;notes.push({t:`Hold time mildly elevated (${Math.round(htD*100)}% above baseline). Within normal daily variation — could reflect fatigue or muscle tension.`,type:'info'})}
+
+  const nqD=base?driftPct(motor.nQi,base,'nQi','up'):0;
+  if(motor.nQi>0.067&&nqD>0.4){mS-=20;flags.push({t:`neuroQWERTY index elevated (nQi = ${motor.nQi.toFixed(4)}, ${Math.round(nqD*100)}% above your baseline). Clinical at-home threshold: 0.067. This measures heteroscedasticity in the log-transformed hold-time series — the specific pattern of PD motor dysfunction.`,type:'pd'})}
+  else if(motor.nQi>0.067){notes.push({t:`nQi (${motor.nQi.toFixed(4)}) crosses the 0.067 clinical threshold but has not drifted substantially from your baseline. Consistent elevation across 3+ sessions would be significant.`,type:'info'})}
+
+  const rrD=base?driftPct(motor.sdRR,base,'sdRR','up'):0;
+  if(rrD>0.45&&motor.sdRR>120){mS-=18;flags.push({t:`Release-timing arrhythmia (RR SD = ${Math.round(motor.sdRR)}ms, ${Math.round(rrD*100)}% above baseline). Release latency SD has 96% sensitivity for PD in clinical studies — reflects the same subcortical disruption as clinical finger-tapping tests.`,type:'pd'})}
+
+  const asD=base?driftPct(motor.asymRatio,base,'asymRatio','up'):0;
+  if(motor.nRight>=5&&motor.nLeft>=5&&motor.asymRatio>0.30&&asD>0.4){mS-=15;flags.push({t:`Hand asymmetry detected: ${Math.round(motor.asym)}ms Δ between hands (ratio ${motor.asymRatio.toFixed(2)}, ${Math.round(asD*100)}% above baseline). PD characteristically has asymmetric onset — ASYM feature map from Giancardo et al. 2023.`,type:'pd'})}
+
+  if(motor.mFT>400&&htD<0.15&&motor.nQi<0.067){notes.push({t:`Slow typing detected (mean FT ${Math.round(motor.mFT)}ms) but hold-time metrics are within your personal norm. Research confirms: typing speed alone does not differentiate PD from healthy slow typists. The subcortical hold-time signal is normal.`,type:'info'})}
+
+  mS=Math.max(0,Math.min(100,mS));
+
+  const maD=base?driftPct(ling.mattr,base,'mattr','down'):0;
+  if(ling.mattr<0.58&&maD>0.25){lS-=18;flags.push({t:`Vocabulary diversity reduced (MATTR = ${ling.mattr.toFixed(3)}, ${Math.round(maD*100)}% below baseline). Linguistic compression is an early AD biomarker from the Nun Study. Short texts produce noisy MATTR — confirm across 3+ sessions.`,type:'ad'})}
+
+  const idD2=base?driftPct(ling.id,base,'id','down'):0;
+  if(ling.id<3.8&&idD2>0.20){lS-=16;flags.push({t:`Low idea density (${ling.id.toFixed(2)} per 10 tokens, ${Math.round(idD2*100)}% below baseline). Idea density from the Nun Study predicts AD onset up to 20 years before diagnosis. Healthy range: 4.5–7.0.`,type:'ad'})}
+
+  const pD=base?driftPct(ling.per,base,'per','up'):0;
+  if(ling.per>0.18&&pD>0.35){lS-=12;flags.push({t:`Phrase perseveration elevated (${(ling.per*100).toFixed(1)}% repeated bigrams, ${Math.round(pD*100)}% above baseline). Perseverative language is characteristic of AD word-finding difficulty.`,type:'ad'})}
+
+  lS=Math.max(0,Math.min(100,lS));
+  const overall=Math.round(mS*0.55+lS*0.45);
+  const pdF=flags.filter(f=>f.type==='pd').length;
+  const adF=flags.filter(f=>f.type==='ad').length;
+  let profile='healthy';
+  if(pdF>=2&&adF>=1)profile='mixed';
+  else if(pdF>=2)profile='pd';
+  else if(adF>=2)profile='ad';
+  else if(flags.length>=1||notes.length>=2)profile='watch';
+
+  const PROF={
+    healthy:{label:'Within your baseline',cls:'ok',summary:`All motor and linguistic signals are consistent with your personal baseline. No meaningful drift detected across session ${sn}. Hold time, nQi, hand asymmetry, and linguistic metrics are all within expected variation.`},
+    watch:{label:'Minor variation',cls:'watch',summary:'One or more metrics showed mild deviation from your baseline — within the range of normal daily variation from fatigue, distraction, or topic difficulty. No pattern warrants concern at this stage.'},
+    pd:{label:'Motor drift detected',cls:'alert',summary:'Multiple hold-time biomarkers have drifted from your personal baseline. These signals reflect subcortical motor changes that typing speed alone cannot capture. A single session is never diagnostic — if this pattern persists across 3+ sessions, a neurological consultation is appropriate.'},
+    ad:{label:'Linguistic drift detected',cls:'alert',summary:'Linguistic biomarkers show drift from your baseline. At 100-word sample sizes these metrics are noisy — this requires consistent replication across 3+ sessions before interpretation.'},
+    mixed:{label:'Multi-domain drift',cls:'alert',summary:'Both motor and linguistic biomarkers show drift. Multi-domain signals are more specific — if this pattern replicates across 3+ sessions, a comprehensive neurological review is strongly recommended.'},
+    calibrating:{label:'Calibration session',cls:'cal',summary:'Baseline recorded.'}
+  };
+  return{motorScore:mS,lingScore:lS,overall,profile,profileData:PROF[profile],flags,notes,isCalib:false,base};
+}
+
+const slp=ms=>new Promise(r=>setTimeout(r,ms));
+
+async function runAnalysis(){
+  const text=document.getElementById('main-ta').value;
+  if(htAll.length<40){alert('Not enough keystrokes. Please write at least 100 words.');return}
+  showView('view-loading');
+  document.getElementById('loading-msg').textContent='Extracting hold-time features...';await slp(360);
+  const motor=extractMotor();
+  document.getElementById('loading-msg').textContent='Computing neuroQWERTY index...';await slp(320);
+  const ling=extractLinguistic(text);
+  if(!ling){alert('Please write at least 100 words.');startSession();return}
+  document.getElementById('loading-msg').textContent='Comparing to personal baseline...';await slp(320);
+  const sn=sessions.length+1;
+  const result=synthesize(motor,ling,sn);
+  const s={id:Date.now(),ts:Date.now(),sn,m:motor,l:ling,r:result};
+  sessions.push(s);
+  try{localStorage.setItem('nt_v4',JSON.stringify(sessions.slice(-20)))}catch(e){}
+  renderReport(s);
+  showView('view-report');
+  document.getElementById('start-dash-link').style.display='block';
+}
+
+function scCol(v){if(v>=80)return'var(--green)';if(v>=60)return'var(--amber)';return'var(--red)'}
+
+function ring(val,lbl,sz=88){
+  const r=(sz-10)/2,ci=2*Math.PI*r,off=ci-(val/100)*ci,col=scCol(val);
+  return`<div style="display:flex;flex-direction:column;align-items:center;gap:7px">
+    <div style="position:relative;width:${sz}px;height:${sz}px">
+      <svg width="${sz}" height="${sz}" style="transform:rotate(-90deg)">
+        <circle cx="${sz/2}" cy="${sz/2}" r="${r}" stroke="rgba(255,255,255,0.07)" stroke-width="6" fill="none"/>
+        <circle cx="${sz/2}" cy="${sz/2}" r="${r}" stroke="${col}" stroke-width="6" fill="none" stroke-dasharray="${ci}" stroke-dashoffset="${off}" stroke-linecap="round" style="transition:stroke-dashoffset 1.2s cubic-bezier(.16,1,.3,1)"/>
+      </svg>
+      <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:${sz>85?'20px':'15px'};font-weight:300;font-family:var(--serif);color:${col}">${Math.round(val)}</div>
+    </div>
+    <span style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.07em;font-family:var(--mono)">${lbl}</span>
+  </div>`;
+}
+
+function driftBar(cur,base,key,dir,lbl){
+  if(!base||!base[key]||base[key]===0)return'';
+  const d=dir==='up'?(cur-base[key])/Math.abs(base[key]):(base[key]-cur)/Math.abs(base[key]);
+  const pct=Math.min(100,Math.abs(d)*100);
+  const col=Math.abs(d)>0.3?'var(--red)':Math.abs(d)>0.1?'var(--amber)':'var(--green)';
+  const arrow=d>0?'↑':'↓';
+  return`<div class="drift-wrap">
+    <div class="drift-label"><span style="color:var(--text2)">${lbl}</span><span style="font-family:var(--mono);font-size:11px;color:${col}">${arrow}${Math.abs(Math.round(d*100))}% from baseline</span></div>
+    <div class="drift-track"><div class="drift-fill" style="width:${pct}%;background:${col}"></div></div>
+  </div>`;
+}
+
+const PILCLS={ok:'pill-ok',watch:'pill-watch',alert:'pill-alert',cal:'pill-cal'};
+
+function renderReport(s){
+  const{m,l,r,sn,ts}=s;
+  const p=r.profileData;
+  const calibHtml=r.isCalib?`<div class="calib-banner"><strong>Calibration complete.</strong> ${p.summary}</div>`:'';
+  const driftHtml=r.base&&!r.isCalib?`
+    <div class="app-card" style="margin-bottom:14px">
+      <div class="albl" style="margin-bottom:14px">Drift from your personal baseline</div>
+      ${driftBar(m.mHT,r.base,'mHT','up','Mean hold time')}
+      ${driftBar(m.nQi,r.base,'nQi','up','neuroQWERTY index (nQi)')}
+      ${driftBar(m.sdRR,r.base,'sdRR','up','Release timing SD (RL_SD)')}
+      ${driftBar(m.asymRatio,r.base,'asymRatio','up','Hand asymmetry ratio (ASYM)')}
+      ${driftBar(l.mattr,r.base,'mattr','down','Vocabulary diversity (MATTR)')}
+      ${driftBar(l.id,r.base,'id','down','Idea density')}
+      <div style="margin-top:10px;font-size:11px;color:var(--text3);line-height:1.6">Green &lt;10% · Amber 10–30% · Red &gt;30% from your personal norm. Normal variation is not flagged.</div>
+    </div>`:'';
+
+  const flagsHtml=r.flags.map(f=>{
+    const cls=f.type==='pd'?'flag-pd':'flag-ad';
+    const badge=f.type==='pd'?`<span style="font-size:10px;padding:2px 7px;border-radius:20px;background:rgba(245,200,66,0.12);color:var(--amber);margin-right:5px">Motor/PD</span>`:`<span style="font-size:10px;padding:2px 7px;border-radius:20px;background:rgba(96,180,255,0.12);color:var(--blue);margin-right:5px">Linguistic/AD</span>`;
+    return`<div class="flag-item ${cls}"><div class="flag-dot" style="background:${f.type==='pd'?'var(--amber)':'var(--blue)'}"></div><div>${badge}${f.t}</div></div>`;
+  }).join('');
+  const notesHtml=r.notes.map(n=>`<div class="flag-item flag-info"><div class="flag-dot" style="background:var(--blue)"></div><div>${n.t}</div></div>`).join('');
+
+  document.getElementById('report-container').innerHTML=`
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;flex-wrap:wrap;gap:10px">
+      <div>
+        <div style="font-size:11px;color:var(--text3);font-family:var(--mono);margin-bottom:5px">Session ${String(sn).padStart(2,'0')} · ${new Date(ts).toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric'})}</div>
+        <h3 style="font-family:var(--serif);font-size:28px;font-weight:300;letter-spacing:-0.02em">Neural Signal Report</h3>
+      </div>
+      <span class="profile-pill ${PILCLS[p.cls]||'pill-cal'}">${p.label}</span>
+    </div>
+    ${calibHtml}
+    <div class="app-card" style="text-align:center;padding:28px;margin-bottom:14px">
+      <div class="ring-row" style="margin-bottom:20px">
+        ${ring(r.overall,'Overall',96)}${ring(r.motorScore,'Motor')}${ring(r.lingScore,'Linguistic')}
+      </div>
+      <div style="font-size:13px;color:var(--text2);line-height:1.75;max-width:500px;margin:0 auto;text-align:left;background:var(--bg3);padding:14px 18px;border-radius:10px">${p.summary}</div>
+    </div>
+    ${driftHtml}
+    <div class="g2" style="margin-bottom:14px">
+      <div class="app-card">
+        <div class="albl" style="color:var(--green)">Hold-time biomarkers</div>
+        <div class="mrow"><span class="mname">Mean HT (GEN map)</span><span><span class="mval">${Math.round(m.mHT)}ms</span><span class="mbadge ${m.mHT<130?'ok':m.mHT<180?'warn':'alrt'}">${m.mHT<130?'normal':m.mHT<180?'watch':'elevated'}</span></span></div>
+        <div class="mrow"><span class="mname">neuroQWERTY index</span><span><span class="mval">${m.nQi.toFixed(4)}</span><span class="mbadge ${m.nQi<0.047?'ok':m.nQi<0.067?'warn':'alrt'}">${m.nQi<0.047?'normal':m.nQi<0.067?'borderline':'above'}</span></span></div>
+        <div class="mrow"><span class="mname">Release SD (RL_SD)</span><span><span class="mval">${Math.round(m.sdRR)}ms</span><span class="mbadge ${m.sdRR<100?'ok':m.sdRR<160?'warn':'alrt'}">${m.sdRR<100?'normal':m.sdRR<160?'watch':'elevated'}</span></span></div>
+        <div class="mrow"><span class="mname">Hand asymmetry (ASYM)</span><span><span class="mval">${Math.round(m.asym)}ms Δ</span><span class="mbadge ${m.asymRatio<0.15?'ok':m.asymRatio<0.30?'warn':'alrt'}">${m.asymRatio<0.15?'symmetric':m.asymRatio<0.30?'mild':'asymmetric'}</span></span></div>
+        <div class="mrow"><span class="mname">HT standard deviation</span><span class="mval">${Math.round(m.sdHT)}ms</span></div>
+        <div class="mrow"><span class="mname">Mean flight time</span><span class="mval">${Math.round(m.mFT)}ms</span></div>
+        <div style="margin-top:8px;font-size:10px;color:var(--text3);line-height:1.55">nQi thresholds: 0.047 in-clinic · 0.067 at-home · Flight time is contextual only</div>
+      </div>
+      <div class="app-card">
+        <div class="albl" style="color:var(--blue)">Linguistic biomarkers</div>
+        <div class="mrow"><span class="mname">MATTR (vocab diversity)</span><span><span class="mval">${l.mattr.toFixed(3)}</span><span class="mbadge ${l.mattr>0.68?'ok':l.mattr>0.58?'warn':'alrt'}">${l.mattr>0.68?'good':l.mattr>0.58?'moderate':'reduced'}</span></span></div>
+        <div class="mrow"><span class="mname">Idea density</span><span><span class="mval">${l.id.toFixed(2)}</span><span class="mbadge ${l.id>4.5?'ok':l.id>3.8?'warn':'alrt'}">${l.id>4.5?'normal':l.id>3.8?'low':'very low'}</span></span></div>
+        <div class="mrow"><span class="mname">Bigram perseveration</span><span><span class="mval">${(l.per*100).toFixed(1)}%</span><span class="mbadge ${l.per<0.1?'ok':l.per<0.18?'warn':'alrt'}">${l.per<0.1?'normal':l.per<0.18?'elevated':'high'}</span></span></div>
+        <div class="mrow"><span class="mname">Mean utterance length</span><span class="mval">${l.mlu.toFixed(1)} words</span></div>
+        <div class="mrow"><span class="mname">Pronoun-noun ratio</span><span class="mval">${l.pnr.toFixed(2)}</span></div>
+        <div class="mrow"><span class="mname">Syntactic complexity</span><span class="mval">${l.synt.toFixed(3)}</span></div>
+        <div style="margin-top:8px;font-size:10px;color:var(--text3);line-height:1.55">MATTR healthy baseline: &gt;0.68 · Idea density healthy: 4.5–7.0</div>
+      </div>
+    </div>
+    ${flagsHtml?`<div class="app-card" style="margin-bottom:14px"><div class="albl" style="color:var(--amber)">Signals requiring attention</div>${flagsHtml}</div>`:''}
+    ${notesHtml?`<div class="app-card" style="margin-bottom:14px"><div class="albl">Contextual notes</div>${notesHtml}</div>`:''}
+    <div style="padding:16px 18px;background:var(--bg3);border-radius:10px;font-size:11px;color:var(--text3);line-height:1.7;margin-bottom:14px">
+      NeuroTrace is a passive research monitoring tool — not a medical device. Motor signals: MIT neuroQWERTY dataset (Giancardo et al., 2016; Arroyo-Gallego et al., 2018), keystroke research (Liu et al., 2023). Linguistic: Nun Study / Framingham Heart Study. Signals require replication across 3+ sessions. No text content retained.
+    </div>
+    <div style="display:flex;gap:10px">
+      <button class="btn btn-primary" onclick="showDash()">Dashboard</button>
+      <button class="btn btn-ghost" onclick="startSession()">New session</button>
+    </div>`;
+}
+
+function showDash(){
+  if(!sessions.length){showView('view-start');return}
+  renderDash();showView('view-dashboard');
+}
+
+function spark(vals,col,h=34){
+  if(!vals||vals.length<2)return`<div style="height:${h}px;display:flex;align-items:center;font-size:11px;color:var(--text3)">more sessions needed</div>`;
+  const mn2=Math.min(...vals)*.9,mx2=Math.max(...vals)*1.1,rng=mx2-mn2||1;
+  const pts=vals.map((v,i)=>`${i/(vals.length-1)*100},${100-((v-mn2)/rng)*100}`).join(' ');
+  return`<svg width="100%" height="${h}" viewBox="0 0 100 100" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+
+function renderDash(){
+  const rec=sessions[sessions.length-1];
+  const base=getBaseline();
+  const overs=sessions.map(s=>s.r.overall);
+  const motors=sessions.map(s=>s.r.motorScore);
+  const lings=sessions.map(s=>s.r.lingScore);
+  const nqis=sessions.map(s=>s.m.nQi);
+  const mattrs=sessions.map(s=>s.l.mattr);
+  const asyms=sessions.map(s=>s.m.asym);
+
+  const baseBox=base?`
+    <div class="app-card" style="margin-bottom:14px">
+      <div class="albl">Your personal baseline</div>
+      <div class="g2">
+        <div>${[['Mean HT',Math.round(base.mHT)+'ms'],['nQi',base.nQi.toFixed(4)],['RL_SD',Math.round(base.sdRR)+'ms']].map(([l,v])=>`<div class="mrow"><span class="mname">${l}</span><span class="mval">${v}</span></div>`).join('')}</div>
+        <div>${[['MATTR',base.mattr.toFixed(3)],['Idea density',base.id.toFixed(2)],['Asymmetry',Math.round(base.asymRatio*100)+'%']].map(([l,v])=>`<div class="mrow"><span class="mname">${l}</span><span class="mval">${v}</span></div>`).join('')}</div>
+      </div>
+      <div style="margin-top:8px;font-size:11px;color:var(--text3);line-height:1.6">Signals compare against these personal values — not population averages. This prevents slow typists from being falsely flagged.</div>
+    </div>`:'';
+
+  document.getElementById('dash-container').innerHTML=`
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:10px">
+      <h3 style="font-family:var(--serif);font-size:26px;font-weight:300">Longitudinal dashboard</h3>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-danger" style="font-size:12px;padding:7px 14px" onclick="if(confirm('Clear all data?')){sessions=[];localStorage.removeItem('nt_v4');showView('view-start')}">Clear data</button>
+        <button class="btn btn-primary" style="font-size:13px;padding:9px 20px" onclick="startSession()">+ New Session</button>
+      </div>
+    </div>
+    <div class="g3" style="margin-bottom:14px">
+      <div class="stat-chip"><div class="stat-chip-lbl">Overall</div><div class="stat-chip-val" style="color:${scCol(rec.r.overall)}">${rec.r.overall}</div></div>
+      <div class="stat-chip"><div class="stat-chip-lbl">Motor</div><div class="stat-chip-val" style="color:${scCol(rec.r.motorScore)}">${rec.r.motorScore}</div></div>
+      <div class="stat-chip"><div class="stat-chip-lbl">Linguistic</div><div class="stat-chip-val" style="color:${scCol(rec.r.lingScore)}">${rec.r.lingScore}</div></div>
+    </div>
+    ${baseBox}
+    <div class="app-card" style="margin-bottom:14px">
+      <div class="albl">Trends across ${sessions.length} session${sessions.length!==1?'s':''}</div>
+      ${[['Overall score',overs,'var(--green)'],['neuroQWERTY index (lower = healthier)',nqis,'var(--red)'],['Motor score',motors,'var(--amber)'],['MATTR vocabulary diversity',mattrs,'var(--blue)'],['Hand asymmetry ms Δ',asyms,'#a78bfa'],['Linguistic score',lings,'#38bdf8']].map(([lbl,vals,col])=>`<div style="margin-bottom:14px"><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--text2);margin-bottom:4px"><span>${lbl}</span><span style="font-family:var(--mono);color:${col}">${typeof vals[vals.length-1]==='number'?vals[vals.length-1].toFixed(vals[vals.length-1]<1?3:0):'—'}</span></div>${spark(vals,col)}</div>`).join('')}
+    </div>
+    <div class="app-card">
+      <div class="albl">Session history</div>
+      ${[...sessions].reverse().map(s=>`
+        <div class="sess-row" onclick="viewS(${s.id})">
+          <div style="display:flex;align-items:center;gap:12px">
+            <span style="font-size:18px;font-weight:300;font-family:var(--serif);color:var(--text3);min-width:26px">${String(s.sn).padStart(2,'0')}</span>
+            <div>
+              <div style="font-size:13px;font-weight:500">${new Date(s.ts).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</div>
+              <span class="profile-pill ${PILCLS[s.r.profileData.cls]||'pill-cal'}" style="font-size:11px;padding:2px 8px">${s.r.profileData.label}</span>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:14px">
+            <div style="text-align:right;font-size:11px;color:var(--text3);font-family:var(--mono)"><div>M:${s.r.motorScore}</div><div>L:${s.r.lingScore}</div></div>
+            <span style="font-size:22px;font-weight:300;font-family:var(--serif);color:${scCol(s.r.overall)};min-width:32px;text-align:right">${s.r.overall}</span>
+          </div>
+        </div>`).join('')}
+    </div>`;
+}
+
+function viewS(id){const s=sessions.find(x=>x.id===id);if(!s)return;renderReport(s);showView('view-report')}
+
+// Init dashboard button
+if(sessions.length>0)document.getElementById('start-dash-link').style.display='block';
+</script>
+</body>
+</html>
